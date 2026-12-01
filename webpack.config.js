@@ -6,6 +6,25 @@ const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const { SITE_URL, SHARE_IMAGE, pages } = require('./config/site');
 const layout = require('./config/layout');
 
+// Google Analytics 4: added to <head> of every page in production
+const GA_ID = 'G-X9JVTR7BYR';
+const GA_TAG = `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');</script>
+`;
+
+class GoogleAnalyticsPlugin {
+    apply(compiler) {
+        compiler.hooks.compilation.tap('GoogleAnalyticsPlugin', (compilation) => {
+            HtmlWebpackPlugin.getHooks(compilation).afterTemplateExecution.tap('GoogleAnalyticsPlugin', (data) => {
+                if (!data.html.includes(GA_ID)) {
+                    data.html = data.html.replace('</head>', `${GA_TAG}</head>`);
+                }
+                return data;
+            });
+        });
+    }
+}
+
 // Every page lives in src/pages/<name>/<name>.html|ts|scss.
 // Home is served as /index.html, the rest as /pages/<name>/<name>.html
 // (clean URLs like /team are mapped in src/public/_redirects).
@@ -70,6 +89,8 @@ module.exports = (env, argv) => {
             new MiniCssExtractPlugin({
                 filename: isProd ? '[name].[contenthash:8].css' : '[name].css',
             }),
+            ...(isProd ? [new GoogleAnalyticsPlugin()] : []),
+
 
             new CopyPlugin({
                 patterns: [
@@ -78,6 +99,8 @@ module.exports = (env, argv) => {
                 ],
             }),
         ],
+
+
 
         // Images/video are large on purpose (hero video), don't warn about them
         performance: { hints: false },
